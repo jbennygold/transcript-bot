@@ -788,6 +788,13 @@ client.once('clientReady', () => {
   }
 });
 
+// discord.js re-emits a rejected handler as 'error', and an 'error' event with
+// no listener kills the process. Failed replies (e.g. an expired interaction)
+// end up here.
+client.on('error', (error) => {
+  console.error('Discord client error:', error);
+});
+
 client.on('interactionCreate', async (interaction: Interaction) => {
   try {
     if (interaction.isChatInputCommand()) {
@@ -1195,6 +1202,8 @@ client.on('interactionCreate', async (interaction: Interaction) => {
           });
           return;
         }
+        // Discord drops the interaction if it isn't answered within 3 seconds.
+        await interaction.deferReply({ flags: MessageFlags.Ephemeral });
         try {
           await postJson(`${clippyWebUrl}/api/feedback`, {
             clipId,
@@ -1203,12 +1212,11 @@ client.on('interactionCreate', async (interaction: Interaction) => {
             comment: '',
             source: 'discord',
           });
-          await interaction.reply({ content: 'Thanks for the feedback!', flags: MessageFlags.Ephemeral });
+          await interaction.editReply({ content: 'Thanks for the feedback!' });
         } catch (error) {
           console.error('Failed to submit clip feedback:', error);
-          await interaction.reply({
+          await interaction.editReply({
             content: 'Failed to submit feedback. Try again later.',
-            flags: MessageFlags.Ephemeral,
           });
         }
         return;
@@ -1342,6 +1350,8 @@ client.on('interactionCreate', async (interaction: Interaction) => {
 
         const comment = interaction.fields.getTextInputValue('quote_comment').trim();
 
+        // Discord drops the interaction if it isn't answered within 3 seconds.
+        await interaction.deferReply({ flags: MessageFlags.Ephemeral });
         try {
           await postJson(`${clippyWebUrl}/api/feedback`, {
             clipId,
@@ -1350,12 +1360,11 @@ client.on('interactionCreate', async (interaction: Interaction) => {
             comment,
             source: 'discord',
           });
-          await interaction.reply({ content: 'Feedback saved!', flags: MessageFlags.Ephemeral });
+          await interaction.editReply({ content: 'Feedback saved!' });
         } catch (error) {
           console.error('Failed to submit clip feedback:', error);
-          await interaction.reply({
+          await interaction.editReply({
             content: 'Failed to submit feedback. Try again later.',
-            flags: MessageFlags.Ephemeral,
           });
         }
         return;
